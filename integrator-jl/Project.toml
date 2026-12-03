@@ -1,0 +1,12 @@
+[deps]
+EarthSciAST = "c7bf5e87-b31b-4281-bdce-ffb8a46ec87c"
+EarthSciIntegrator = "32373ebd-92e7-4f26-b916-9b5db62dd90f"
+
+[sources]
+EarthSciAST = {url = "https://github.com/ctessum-claude/EarthSciSerialization.git", rev = "0b1387e2af1bcb448752fe00dd12604c4aa84a28", subdir = "pkg/EarthSciAST.jl"}
+EarthSciIntegrator = {url = "https://github.com/ctessum-claude/EarthSciIntegrator.git", rev = "965f1c65805f590afb94d0599d8b78252a5fe17f", subdir = "julia/EarthSciIntegrator.jl"}
+
+[compat]
+EarthSciAST = "0.17"
+EarthSciIntegrator = "0.4"
+julia = "1.11"

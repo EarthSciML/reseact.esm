@@ -1,7 +1,7 @@
 # reseact.esm — ReSEACT: a differentiable regional chemical-transport model
 
 ReSEACT is a 3-D chemical-transport model written as an **esm document** (`reseact.esm`,
-esm 1.0.0): GEOS-FP meteorology, monotone flux-form PPM transport, the SuperFast
+esm 2.0.0): GEOS-FP meteorology, monotone flux-form PPM transport, the SuperFast
 gas-phase mechanism with Fast-JX photolysis, PBL mixing, dry and wet deposition, and
 NEI2016 emissions, on a native slice of the GEOS-FP 4°×5° grid (CONUS by default:
 13×7×72 cells, 85,176 states). The model is compiled by EarthSciAST either to native
@@ -17,7 +17,8 @@ the runner's default and projects to about 2 h of loop.
 | Path | What it is |
 |---|---|
 | `reseact.esm` | The model. Imports rules and components BY REFERENCE from sibling repos (see below). |
-| `reseact.run.json` | [EarthSciIntegrator](https://github.com/EarthSciML/EarthSciIntegrator) run config for the model: names `lon` and `lat` the horizontal axes and `lev` the vertical one, which the planner cannot infer here, and splits it as the prototype does: transport with SSPRK43, then chemistry with TRBDF2 (Rosenbrock23 once EarthSciIntegrator's planned operators supply the time derivative; it refuses a Rosenbrock method on a time-dependent operator until then), landing on every forcing refresh. |
+| `reseact.run.json` | EarthSciIntegrator schedule for the CONUS week. Each 300 s Lie step advances transport with SSPRK43, then chemistry with Rosenbrock23 and a symbolic block Jacobian. |
+| `run_reseact_integrator.jl` | Native Julia forward runner using the libraries pinned in `integrator-jl`. See [running with EarthSciIntegrator](#running-with-earthsciintegrator). |
 | `run_reseact.jl` | Native runner: SciML operator splitting on the CPU. The reference. |
 | `run_reseact_reactant.jl` | Compiled runner: the same split through Reactant/XLA. |
 | `run_reseact_adjoint.jl` | **The gradient runner.** Defaults to the 5-day CONUS adjoint. Its header is the authoritative record of what has been run, what it cost, and what is still unproven. |
@@ -91,6 +92,54 @@ the runner's default and projects to about 2 h of loop.
 4. `export RESEACT_RXENV=$PWD/run-model-jl` (the probes and sbatch files read it).
 
 ## Running
+
+### Running with EarthSciIntegrator
+
+Place `EarthSciModels` and `EarthSciDiscretizations` beside this repository so the planner can resolve the model imports. The `integrator-jl` environment pins the EarthSciIntegrator and EarthSciAST review commits used together here. The benchmark environment uses Julia 1.13.3. Julia's package manager installs both libraries. The runner uses their native initial-condition evaluation, forcing cache and solver workspaces.
+
+Set `EARTHSCIDATADIR` to your GEOS-FP and NEI2016 cache. The runner accepts both a shared `v1` cache from the native runner and EarthSciIntegrator's per-source directories. With all files present, set `EARTHSCI_OFFLINE=1` to reuse them offline.
+
+Run from the dedicated Julia environment.
+
+```bash
+julia --project=integrator-jl -e 'using Pkg; Pkg.instantiate()'
+OPENBLAS_NUM_THREADS=1 julia --project=integrator-jl -t 16 --gcthreads=1 run_reseact_integrator.jl
+```
+
+The default run covers seven days from 2016-01-01 01:30 UTC on the 13 × 7 × 72 CONUS grid. It evaluates the model's initial conditions with GEOS-FP data, including the pressure-dependent air mass in each column. Set `RESEACT_CSV` to write the ozone, OH, NO₂ and air-mass diagnostics at every 300 s macro-step boundary. The returned Julia `run` contains the full state at each boundary in `run.checkpoints` and the final state in `run.u`. Set `RESEACT_CHECKPOINT_DIR` to an existing scratch directory to keep the checkpoint history in a temporary file for the lifetime of the Julia process. Indexed access, CSV output and replay work with either storage mode.
+
+For repeated runs, save a plan once. The following commands write the full-week diagnostics. The CPU runs used 16 compute threads, one BLAS thread and one GC marking thread.
+
+```bash
+julia --project=integrator-jl -O0 -t 2 run_reseact_integrator.jl plan logs/conus-week
+RESEACT_CSV=logs/conus-week.csv OPENBLAS_NUM_THREADS=1 julia --project=integrator-jl -t 16 --gcthreads=1 run_reseact_integrator.jl run logs/conus-week
+```
+
+The plan fixes the interval, model and numerical settings. At planning time, `RESEACT_T0` and `RESEACT_SOLVE_SECS` select the start and duration in model seconds, and `RESEACT_CONFIG` selects an alternate run config. Plan again after changing the run config, the model or any imported component. To repeat a solve in the same Julia session, call `forward!(run)` on the run returned by `run_reseact(dir)` after including the script.
+
+#### Forward performance
+
+The chemistry terms are cell-local. The schedule gives 32 groups of cells independent adaptive Rosenbrock23 controllers, so a difficult cell limits the step size only within its group. Shard controllers step through the wet-deposition rain threshold. The global controller also locates threshold crossings. Transport advances the entire grid with SSPRK43. For a global-controller baseline, set the chemistry leaf's `control.dt_scope` to `"global"`, remove its `partition` entry and plan the same interval with both configurations.
+
+The timings cover the same 85,176 initial values, forcing and tolerances. The 300 s and one-hour measurements are warm repeats. The week includes first-solve Julia compilation and excludes planning and model construction. The allocation had 20 Xeon Gold 6248 cores, each sharded case used 16 chemistry workers, and some benchmarks shared the allocation. The global baseline spent much of its time evaluating both sides of the rain threshold for 5,302 initially dry cells.
+
+| EarthSciIntegrator configuration | First 300 model seconds | First model hour | Full seven-day solve |
+|---|---:|---:|---:|
+| Global chemistry, unmodified 0.4.0 | 1,759.61 s | — | — |
+| 32 shards × 128 lanes, unmodified 0.4.0 | 5.80 s | 47.53 s | 2 h 54 min 26 s |
+| 32 shards × 128 lanes, specialized SSPRK and Rosenbrock stages | 1.19 s | 15.99 s | 2 h 30 min 19 s |
+| 32 shards × 205 lanes, specialized stages | 5.12 s | 35.62 s | 2 h 12 min 2 s |
+| **32 shards × 205 lanes, specialized stages and reused forcing inputs** | **0.675 s** | **10.58 s** | **40 min 3 s** |
+
+For the specialized-stage and reused-forcing configurations, the 205-lane short repeats ran immediately after the seven-day simulation in the same process. The 128-lane short repeats ran in a separate benchmark process. In that benchmark, planning took 12 min 19 s at `-O0` and building the saved plan took 9 min 30 s. The four weekly diagnostic CSVs were byte-identical across all 2,017 checkpoints. The three optimized final vectors also matched bit for bit across all 85,176 entries. Final mean O₃ was 37.99382172 ppb.
+
+Passing the SSPRK stage accumulator as an argument avoids boxing its elements. Specializing the Rosenbrock context on the Jacobian structure lets Julia compile the chemistry stage arithmetic for the concrete solver. At fixed shard and lane counts, the optimized and original libraries produced bit-identical values for every state at all 13 checkpoints of the first hour.
+
+At 32 shards, 205 lanes fit the largest shard in one batch. In a daylight hour with specialized stages, 32 shards on 16 workers took 15.8 s. Testing 40 shards on 20 workers gave 15.4 s and 64 shards on 16 workers gave 15.8 s. Allocation profiling identified repeated gathers of cell-local forcing data in the chemistry stages. Reusing EarthSciAST's pre-gathered inputs while the forcing set and cell list match cut cumulative allocations for the warm first hour from 219.7 GB to 4.61 GB. Each stage still evaluates the current time, parameters and state.
+
+The starting air masses matched an independent calculation from the raw GEOS-FP surface pressures in all 6,552 cells. After seven days the integrated layer thickness differed from the hydrostatic calculation by at most 0.069 Pa, with a maximum relative error of 1.98 × 10⁻⁵. After the first 300 s, the largest cellwise differences from the global EarthSciIntegrator run were 1.81 × 10⁻⁶ ppb for O₃ and 2.83 × 10⁻⁸ ppb for OH. The air masses matched exactly between the two runs. In a separate daylight-hour test, the largest endpoint differences from a Rodas4 run with 100× tighter transport and chemistry tolerances were 0.000981 ppb for O₃ and 3.66 × 10⁻⁸ ppb for OH.
+
+### Reactant and adjoint runs
 
 Everything of production size is a **batch job**: it wants a whole 40-core node with
 160 GB. Never run a CONUS build in a shared interactive cgroup (page-fault thrash for
