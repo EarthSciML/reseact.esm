@@ -10521,6 +10521,30 @@
           "units": "1",
           "description": "Days in the current calendar month, leap-aware. The EPA gridded-merge monthly files store a month's total on one 24-hour TSTEP, so without this every model day would emit a full month and the run would over-emit by ~30x (EarthSciData.jl issue #209 / PR #210). Table lookup because EarthSciAST has no datetime.daysinmonth."
         },
+        "days_in_month_table": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "neiregrid_month"
+          ],
+          "description": "Days in each month 1..12 of a common year."
+        },
+        "month_grid": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "neiregrid_month"
+          ],
+          "description": "Month axis 1..12 of days_in_month_table and leap_day_table."
+        },
+        "leap_day_table": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "neiregrid_month"
+          ],
+          "description": "Days a leap year adds to each month 1..12 (1 for February, 0 otherwise)."
+        },
         "lonc": {
           "type": "unknown",
           "units": "deg",
@@ -10569,6 +10593,22 @@
             "lon"
           ]
         },
+        "diurnal_factor_table": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "neiregrid_hour"
+          ],
+          "description": "diurnal_factor at each local hour 1..24 (hour_grid)."
+        },
+        "hour_grid": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "neiregrid_hour"
+          ],
+          "description": "Local-hour axis 1..24 of the diurnal factor tables."
+        },
         "diurnal_factor_nox": {
           "type": "unknown",
           "units": "1",
@@ -10576,6 +10616,14 @@
           "shape": [
             "lon"
           ]
+        },
+        "diurnal_factor_nox_table": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "neiregrid_hour"
+          ],
+          "description": "diurnal_factor_nox at each local hour 1..24 (hour_grid)."
         },
         "diurnal_factor_isop": {
           "type": "unknown",
@@ -10585,6 +10633,14 @@
             "lon"
           ]
         },
+        "diurnal_factor_isop_table": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "neiregrid_hour"
+          ],
+          "description": "diurnal_factor_isop at each local hour 1..24 (hour_grid)."
+        },
         "dayofweek_nox": {
           "type": "unknown",
           "units": "1",
@@ -10593,6 +10649,22 @@
             "lon"
           ]
         },
+        "dayofweek_nox_table": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "neiregrid_day"
+          ],
+          "description": "dayofweek_nox at each ISO day of week 1..7 (day_grid)."
+        },
+        "day_grid": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "neiregrid_day"
+          ],
+          "description": "Day-of-week axis 1..7 (ISO) of the day-of-week factor tables."
+        },
         "dayofweek_co": {
           "type": "unknown",
           "units": "1",
@@ -10600,6 +10672,14 @@
           "shape": [
             "lon"
           ]
+        },
+        "dayofweek_co_table": {
+          "type": "unknown",
+          "units": "1",
+          "shape": [
+            "neiregrid_day"
+          ],
+          "description": "dayofweek_co at each ISO day of week 1..7 (day_grid)."
         },
         "Exy_NO": {
           "type": "unknown",
@@ -11716,6 +11796,69 @@
           }
         },
         {
+          "lhs": "days_in_month_table",
+          "rhs": {
+            "op": "const",
+            "args": [],
+            "value": [
+              31,
+              28,
+              31,
+              30,
+              31,
+              30,
+              31,
+              31,
+              30,
+              31,
+              30,
+              31
+            ]
+          }
+        },
+        {
+          "lhs": "month_grid",
+          "rhs": {
+            "op": "const",
+            "args": [],
+            "value": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12
+            ]
+          }
+        },
+        {
+          "lhs": "leap_day_table",
+          "rhs": {
+            "op": "const",
+            "args": [],
+            "value": [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
           "lhs": "days_in_month",
           "rhs": {
             "op": "+",
@@ -11725,42 +11868,8 @@
                 "args": [],
                 "name": "linear",
                 "bindings": {
-                  "table": {
-                    "op": "const",
-                    "args": [],
-                    "value": [
-                      31,
-                      28,
-                      31,
-                      30,
-                      31,
-                      30,
-                      31,
-                      31,
-                      30,
-                      31,
-                      30,
-                      31
-                    ]
-                  },
-                  "axis": {
-                    "op": "const",
-                    "args": [],
-                    "value": [
-                      1,
-                      2,
-                      3,
-                      4,
-                      5,
-                      6,
-                      7,
-                      8,
-                      9,
-                      10,
-                      11,
-                      12
-                    ]
-                  },
+                  "table": "days_in_month_table",
+                  "axis": "month_grid",
                   "x": "month_utc",
                   "n": 12
                 }
@@ -11774,42 +11883,8 @@
                     "args": [],
                     "name": "linear",
                     "bindings": {
-                      "table": {
-                        "op": "const",
-                        "args": [],
-                        "value": [
-                          0,
-                          1,
-                          0,
-                          0,
-                          0,
-                          0,
-                          0,
-                          0,
-                          0,
-                          0,
-                          0,
-                          0
-                        ]
-                      },
-                      "axis": {
-                        "op": "const",
-                        "args": [],
-                        "value": [
-                          1,
-                          2,
-                          3,
-                          4,
-                          5,
-                          6,
-                          7,
-                          8,
-                          9,
-                          10,
-                          11,
-                          12
-                        ]
-                      },
+                      "table": "leap_day_table",
+                      "axis": "month_grid",
                       "x": "month_utc",
                       "n": 12
                     }
@@ -12051,6 +12126,72 @@
           }
         },
         {
+          "lhs": "diurnal_factor_table",
+          "rhs": {
+            "op": "const",
+            "args": [],
+            "value": [
+              0.45,
+              0.45,
+              0.6,
+              0.6,
+              0.6,
+              0.6,
+              1.45,
+              1.45,
+              1.45,
+              1.45,
+              1.4,
+              1.4,
+              1.4,
+              1.4,
+              1.45,
+              1.45,
+              1.45,
+              1.45,
+              0.65,
+              0.65,
+              0.65,
+              0.65,
+              0.45,
+              0.45
+            ]
+          }
+        },
+        {
+          "lhs": "hour_grid",
+          "rhs": {
+            "op": "const",
+            "args": [],
+            "value": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24
+            ]
+          }
+        },
+        {
           "lhs": "diurnal_factor",
           "rhs": {
             "op": "faq",
@@ -12070,66 +12211,8 @@
               "args": [],
               "name": "linear",
               "bindings": {
-                "table": {
-                  "op": "const",
-                  "args": [],
-                  "value": [
-                    0.45,
-                    0.45,
-                    0.6,
-                    0.6,
-                    0.6,
-                    0.6,
-                    1.45,
-                    1.45,
-                    1.45,
-                    1.45,
-                    1.4,
-                    1.4,
-                    1.4,
-                    1.4,
-                    1.45,
-                    1.45,
-                    1.45,
-                    1.45,
-                    0.65,
-                    0.65,
-                    0.65,
-                    0.65,
-                    0.45,
-                    0.45
-                  ]
-                },
-                "axis": {
-                  "op": "const",
-                  "args": [],
-                  "value": [
-                    1,
-                    2,
-                    3,
-                    4,
-                    5,
-                    6,
-                    7,
-                    8,
-                    9,
-                    10,
-                    11,
-                    12,
-                    13,
-                    14,
-                    15,
-                    16,
-                    17,
-                    18,
-                    19,
-                    20,
-                    21,
-                    22,
-                    23,
-                    24
-                  ]
-                },
+                "table": "diurnal_factor_table",
+                "axis": "hour_grid",
                 "x": {
                   "op": "index",
                   "args": [
@@ -12140,6 +12223,39 @@
                 "n": 24
               }
             }
+          }
+        },
+        {
+          "lhs": "diurnal_factor_nox_table",
+          "rhs": {
+            "op": "const",
+            "args": [],
+            "value": [
+              0.39598674,
+              0.31852847,
+              0.30128068,
+              0.29590213,
+              0.33177775,
+              0.43871498,
+              0.9094625,
+              1.5850095,
+              1.6223788,
+              1.3429453,
+              1.2265036,
+              1.1937649,
+              1.254314,
+              1.3282939,
+              1.331211,
+              1.4135737,
+              1.6848333,
+              1.710925,
+              1.3491899,
+              1.0586671,
+              0.84439224,
+              0.761263,
+              0.72693235,
+              0.5741503
+            ]
           }
         },
         {
@@ -12162,66 +12278,8 @@
               "args": [],
               "name": "linear",
               "bindings": {
-                "table": {
-                  "op": "const",
-                  "args": [],
-                  "value": [
-                    0.39598674,
-                    0.31852847,
-                    0.30128068,
-                    0.29590213,
-                    0.33177775,
-                    0.43871498,
-                    0.9094625,
-                    1.5850095,
-                    1.6223788,
-                    1.3429453,
-                    1.2265036,
-                    1.1937649,
-                    1.254314,
-                    1.3282939,
-                    1.331211,
-                    1.4135737,
-                    1.6848333,
-                    1.710925,
-                    1.3491899,
-                    1.0586671,
-                    0.84439224,
-                    0.761263,
-                    0.72693235,
-                    0.5741503
-                  ]
-                },
-                "axis": {
-                  "op": "const",
-                  "args": [],
-                  "value": [
-                    1,
-                    2,
-                    3,
-                    4,
-                    5,
-                    6,
-                    7,
-                    8,
-                    9,
-                    10,
-                    11,
-                    12,
-                    13,
-                    14,
-                    15,
-                    16,
-                    17,
-                    18,
-                    19,
-                    20,
-                    21,
-                    22,
-                    23,
-                    24
-                  ]
-                },
+                "table": "diurnal_factor_nox_table",
+                "axis": "hour_grid",
                 "x": {
                   "op": "index",
                   "args": [
@@ -12232,6 +12290,39 @@
                 "n": 24
               }
             }
+          }
+        },
+        {
+          "lhs": "diurnal_factor_isop_table",
+          "rhs": {
+            "op": "const",
+            "args": [],
+            "value": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.2376,
+              0.7224,
+              1.2048,
+              1.656,
+              2.0496,
+              2.3616,
+              2.5728,
+              2.6616,
+              2.6184,
+              2.4408,
+              2.1288,
+              1.6896,
+              1.1448,
+              0.5136,
+              0,
+              0,
+              0,
+              0
+            ]
           }
         },
         {
@@ -12254,66 +12345,8 @@
               "args": [],
               "name": "linear",
               "bindings": {
-                "table": {
-                  "op": "const",
-                  "args": [],
-                  "value": [
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0.2376,
-                    0.7224,
-                    1.2048,
-                    1.656,
-                    2.0496,
-                    2.3616,
-                    2.5728,
-                    2.6616,
-                    2.6184,
-                    2.4408,
-                    2.1288,
-                    1.6896,
-                    1.1448,
-                    0.5136,
-                    0,
-                    0,
-                    0,
-                    0
-                  ]
-                },
-                "axis": {
-                  "op": "const",
-                  "args": [],
-                  "value": [
-                    1,
-                    2,
-                    3,
-                    4,
-                    5,
-                    6,
-                    7,
-                    8,
-                    9,
-                    10,
-                    11,
-                    12,
-                    13,
-                    14,
-                    15,
-                    16,
-                    17,
-                    18,
-                    19,
-                    20,
-                    21,
-                    22,
-                    23,
-                    24
-                  ]
-                },
+                "table": "diurnal_factor_isop_table",
+                "axis": "hour_grid",
                 "x": {
                   "op": "index",
                   "args": [
@@ -12324,6 +12357,38 @@
                 "n": 24
               }
             }
+          }
+        },
+        {
+          "lhs": "dayofweek_nox_table",
+          "rhs": {
+            "op": "const",
+            "args": [],
+            "value": [
+              1.0706,
+              1.0706,
+              1.0706,
+              1.0706,
+              1.0706,
+              0.863,
+              0.784
+            ]
+          }
+        },
+        {
+          "lhs": "day_grid",
+          "rhs": {
+            "op": "const",
+            "args": [],
+            "value": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
           }
         },
         {
@@ -12346,32 +12411,8 @@
               "args": [],
               "name": "linear",
               "bindings": {
-                "table": {
-                  "op": "const",
-                  "args": [],
-                  "value": [
-                    1.0706,
-                    1.0706,
-                    1.0706,
-                    1.0706,
-                    1.0706,
-                    0.863,
-                    0.784
-                  ]
-                },
-                "axis": {
-                  "op": "const",
-                  "args": [],
-                  "value": [
-                    1,
-                    2,
-                    3,
-                    4,
-                    5,
-                    6,
-                    7
-                  ]
-                },
+                "table": "dayofweek_nox_table",
+                "axis": "day_grid",
                 "x": {
                   "op": "index",
                   "args": [
@@ -12382,6 +12423,22 @@
                 "n": 7
               }
             }
+          }
+        },
+        {
+          "lhs": "dayofweek_co_table",
+          "rhs": {
+            "op": "const",
+            "args": [],
+            "value": [
+              1.076,
+              1.1076,
+              1.0706,
+              1.0706,
+              1.0706,
+              0.779,
+              0.683
+            ]
           }
         },
         {
@@ -12404,32 +12461,8 @@
               "args": [],
               "name": "linear",
               "bindings": {
-                "table": {
-                  "op": "const",
-                  "args": [],
-                  "value": [
-                    1.076,
-                    1.1076,
-                    1.0706,
-                    1.0706,
-                    1.0706,
-                    0.779,
-                    0.683
-                  ]
-                },
-                "axis": {
-                  "op": "const",
-                  "args": [],
-                  "value": [
-                    1,
-                    2,
-                    3,
-                    4,
-                    5,
-                    6,
-                    7
-                  ]
-                },
+                "table": "dayofweek_co_table",
+                "axis": "day_grid",
                 "x": {
                   "op": "index",
                   "args": [
@@ -13298,6 +13331,18 @@
     "nei_col": {
       "kind": "interval",
       "size": "NEI_NX"
+    },
+    "neiregrid_month": {
+      "kind": "interval",
+      "size": 12
+    },
+    "neiregrid_hour": {
+      "kind": "interval",
+      "size": 24
+    },
+    "neiregrid_day": {
+      "kind": "interval",
+      "size": 7
     }
   },
   "coupling": [
